@@ -17,12 +17,12 @@ RSpec.describe Copilot::Session do
   describe "#send" do
     it "raises when not connected" do
       s = described_class.new("s2", nil)
-      expect { s.send({}) }.to raise_error(/Session not connected/)
+      expect { s.send(prompt: "x") }.to raise_error(/Session not connected/)
     end
 
     it "calls json rpc and returns message id" do
-      allow(json_rpc).to receive(:request).with("session.send", anything).and_return({ "messageId" => "m1" })
-      msg = session.send({ "prompt" => "hi" })
+      allow(json_rpc).to receive(:request).with(method: "session.send", params: anything).and_return({ "messageId" => "m1" })
+      msg = session.send(prompt: "hi")
       expect(msg).to eq("m1")
     end
 
@@ -49,7 +49,7 @@ RSpec.describe Copilot::Session do
 
   describe "#send_and_wait" do
     it "waits for session.idle event and returns last assistant message" do
-      allow(json_rpc).to receive(:request).with("session.send", anything).and_return({ "messageId" => "m1" })
+      allow(json_rpc).to receive(:request).with(method: "session.send", params: anything).and_return({ "messageId" => "m1" })
 
       last = nil
       thr = Thread.new do
@@ -59,14 +59,14 @@ RSpec.describe Copilot::Session do
         session._dispatch_event({ "type" => "session.idle" })
       end
 
-      last = session.send_and_wait({ "prompt" => "hi" }, timeout: 1.0)
+      last = session.send_and_wait(prompt: "hi", timeout: 1.0)
       expect(last["type"]).to eq("assistant.message")
       thr.join
     end
 
     it "raises Timeout::Error when idle not received" do
-      allow(json_rpc).to receive(:request).with("session.send", anything).and_return({ "messageId" => "m1" })
-      expect { session.send_and_wait({ "prompt" => "hi" }, timeout: 0.05) }.to raise_error(Timeout::Error)
+      allow(json_rpc).to receive(:request).and_return({ "messageId" => "m1" })
+      expect { session.send_and_wait(prompt: "hi", timeout: 0.05) }.to raise_error(Timeout::Error)
     end
   end
 
@@ -106,13 +106,13 @@ RSpec.describe Copilot::Session do
 
   describe "messages & lifecycle" do
     it "get_messages returns events array" do
-      allow(json_rpc).to receive(:request).with("session.getMessages", { "sessionId" => "sess-1" }).and_return({ "events" => [{ "type" => "x" }] })
+      allow(json_rpc).to receive(:request).with(method: "session.getMessages", params: { "sessionId" => "sess-1" }).and_return({ "events" => [{ "type" => "x" }] })
       ev = session.get_messages
       expect(ev).to eq([{ "type" => "x" }])
     end
 
     it "destroy clears handlers and calls rpc" do
-      allow(json_rpc).to receive(:request).with("session.destroy", { "sessionId" => "sess-1" }).and_return({})
+      allow(json_rpc).to receive(:request).with(method: "session.destroy", params: { "sessionId" => "sess-1" }).and_return({})
       # register a handler and permission handler
       unsub = session.on(proc {})
       session._register_permission_handler(proc {})
@@ -122,7 +122,7 @@ RSpec.describe Copilot::Session do
     end
 
     it "abort calls rpc" do
-      allow(json_rpc).to receive(:request).with("session.abort", { "sessionId" => "sess-1" }).and_return({})
+      allow(json_rpc).to receive(:request).with(method: "session.abort", params: { "sessionId" => "sess-1" }).and_return({})
       expect(session.abort).to be_nil
     end
   end

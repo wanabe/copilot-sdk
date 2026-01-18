@@ -20,21 +20,21 @@ module Copilot
       @permission_handler_mutex = Mutex.new
     end
 
-    def send(options)
+    def send(prompt:, attachments: nil, mode: nil)
       raise "Session not connected" unless @json_rpc_client
 
       payload = {
         "sessionId" => @session_id,
-        "prompt" => options["prompt"] || options[:prompt],
-        "attachments" => options["attachments"] || options[:attachments],
-        "mode" => options["mode"] || options[:mode]
+        "prompt" => prompt,
+        "attachments" => attachments,
+        "mode" => mode
       }
 
-      response = @json_rpc_client.request("session.send", payload)
+      response = @json_rpc_client.request(method: "session.send", params: payload)
       response && response["messageId"]
     end
 
-    def send_and_wait(options, timeout: nil)
+    def send_and_wait(prompt:, attachments: nil, mode: nil, timeout: nil)
       effective_timeout = timeout || 60.0
 
       mutex = Mutex.new
@@ -63,7 +63,7 @@ module Copilot
 
       unsubscribe = on(handler)
       begin
-        send(options)
+        send(prompt: prompt, attachments: attachments, mode: mode)
         mutex.synchronize do
           start_time = Time.now
           until idle
@@ -146,7 +146,7 @@ module Copilot
     def get_messages
       raise "Session not connected" unless @json_rpc_client
 
-      response = @json_rpc_client.request("session.getMessages", { "sessionId" => @session_id })
+      response = @json_rpc_client.request(method: "session.getMessages", params: { "sessionId" => @session_id })
       events = response["events"] || []
       events
     end
@@ -154,7 +154,7 @@ module Copilot
     def destroy
       raise "Session not connected" unless @json_rpc_client
 
-      @json_rpc_client.request("session.destroy", { "sessionId" => @session_id })
+      @json_rpc_client.request(method: "session.destroy", params: { "sessionId" => @session_id })
       @event_handlers_mutex.synchronize { @event_handlers.clear }
       @tool_handlers_mutex.synchronize { @tool_handlers.clear }
       @permission_handler_mutex.synchronize { @permission_handler = nil }
@@ -164,7 +164,7 @@ module Copilot
     def abort
       raise "Session not connected" unless @json_rpc_client
 
-      @json_rpc_client.request("session.abort", { "sessionId" => @session_id })
+      @json_rpc_client.request(method: "session.abort", params: { "sessionId" => @session_id })
       nil
     end
   end

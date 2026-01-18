@@ -10,35 +10,38 @@ module Copilot
   class Client
     attr_reader :options, :state
 
-    def initialize(opts = {})
+    def initialize(cli_path: nil, cwd: Dir.pwd, port: 0, use_stdio: nil, log_level: :info, auto_start: true, auto_restart: true, cli_url: nil, env: nil)
       # Validate mutually exclusive options
-      if opts[:cli_url] && (opts.key?(:use_stdio) || opts.key?(:cli_path))
+      if cli_url && (use_stdio || cli_path)
         raise ArgumentError, "cli_url is mutually exclusive with use_stdio and cli_path"
       end
 
       @actual_host = "localhost"
       @is_external_server = false
-      if opts[:cli_url]
-        host, port = parse_cli_url(opts[:cli_url])
+      if cli_url
+        host, port_from_url = parse_cli_url(cli_url)
         @actual_host = host
-        @actual_port = port
+        @actual_port = port_from_url
         @is_external_server = true
       else
         @actual_port = nil
       end
 
       default_cli = ENV.fetch("COPILOT_CLI_PATH", "copilot")
+      resolved_cli_path = cli_path || default_cli
+      resolved_use_stdio = use_stdio.nil? ? (cli_url ? false : true) : use_stdio
+
       @options = {
-        cli_path: opts.fetch(:cli_path, default_cli),
-        cwd: opts.fetch(:cwd, Dir.pwd),
-        port: opts.fetch(:port, 0),
-        use_stdio: opts.key?(:cli_url) ? false : opts.fetch(:use_stdio, true),
-        log_level: opts.fetch(:log_level, :info),
-        auto_start: opts.fetch(:auto_start, true),
-        auto_restart: opts.fetch(:auto_restart, true)
+        cli_path: resolved_cli_path,
+        cwd: cwd,
+        port: port,
+        use_stdio: resolved_use_stdio,
+        log_level: log_level,
+        auto_start: auto_start,
+        auto_restart: auto_restart
       }
-      @options[:cli_url] = opts[:cli_url] if opts[:cli_url]
-      @options[:env] = opts[:env] if opts[:env]
+      @options[:cli_url] = cli_url if cli_url
+      @options[:env] = env if env
 
       @process = nil
       @json_rpc_client = nil
@@ -183,7 +186,7 @@ module Copilot
         end
       end
 
-      response = @json_rpc_client.request("session.create", payload)
+      response = @json_rpc_client.request(method: "session.create", params: payload)
 
       session_id = response["sessionId"]
       session = Session.new(session_id, @json_rpc_client)
@@ -221,7 +224,7 @@ module Copilot
         end
       end
 
-      response = @json_rpc_client.request("session.resume", payload)
+      response = @json_rpc_client.request(method: "session.resume", params: payload)
 
       resumed_session_id = response["sessionId"]
       session = Session.new(resumed_session_id, @json_rpc_client)
@@ -236,7 +239,7 @@ module Copilot
     def ping(message = nil, timeout: 30)
       raise "Client not connected" unless @json_rpc_client
 
-      @json_rpc_client.request("ping", { "message" => message }, timeout: timeout)
+      @json_rpc_client.request(method: "ping", params: { "message" => message }, timeout: timeout)
     end
 
     private
@@ -343,7 +346,7 @@ module Copilot
     def connect_via_stdio
       raise "CLI process not started" unless @process
 
-      @json_rpc_client = JsonRpcClient.new(@process, log_level: @options[:log_level].to_s)
+      @json_rpc_client = JsonRpcClient.new(io: @process, log_level: @options[:log_level].to_s)
 
       handle_notification = proc do |method, params|
         if method == "session.event"
@@ -372,7 +375,7 @@ module Copilot
       wrapper = SocketWrapper.new(tcp)
       @process = wrapper
 
-      @json_rpc_client = JsonRpcClient.new(@process)
+      @json_rpc_client = JsonRpcClient.new(io: @process)
 
       handle_notification = proc do |method, params|
         if method == "session.event"

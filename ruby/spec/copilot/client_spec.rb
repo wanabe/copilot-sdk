@@ -43,7 +43,7 @@ RSpec.describe Copilot::Client do
     it "delegates to json rpc client" do
       fake = double("JsonRpcClient")
       allow(fake).to receive(:request)
-        .with("ping", hash_including("message" => nil), timeout: 30)
+        .with(method: "ping", params: hash_including("message" => nil), timeout: 30)
         .and_return({ "protocolVersion" => "1.2.3" })
 
       client.instance_variable_set(:@json_rpc_client, fake)
@@ -108,6 +108,50 @@ RSpec.describe Copilot::Client do
       out = client.send(:build_unsupported_tool_result, "foo")
       expect(out["error"]).to match(/foo/)
       expect(out["resultType"]).to eq("failure")
+    end
+  end
+
+  describe "#create_session" do
+    let(:client) { described_class.new(auto_start: false) }
+    let(:json_rpc) { double("JsonRpcClient") }
+
+    before do
+      client.instance_variable_set(:@json_rpc_client, json_rpc)
+    end
+
+    it "creates a Session and registers it" do
+      allow(json_rpc).to receive(:request).with(method: "session.create", params: anything).and_return({ "sessionId" => "s123" })
+      sess = client.create_session({})
+      expect(sess).to be_a(Copilot::Session)
+      s = nil
+      client.instance_variable_get(:@sessions_mutex).synchronize { s = client.instance_variable_get(:@sessions)["s123"] }
+      expect(s).to be(sess)
+    end
+
+    it "registers permission handler if provided" do
+      allow(json_rpc).to receive(:request).and_return({ "sessionId" => "s2" })
+      handler = proc { |r, ctx| { "kind" => "granted" } }
+      sess = client.create_session(on_permission_request: handler)
+      res = sess._handle_permission_request({})
+      expect(res["kind"]).to eq("granted")
+    end
+  end
+
+  describe "#resume_session" do
+    let(:client) { described_class.new(auto_start: false) }
+    let(:json_rpc) { double("JsonRpcClient") }
+
+    before do
+      client.instance_variable_set(:@json_rpc_client, json_rpc)
+    end
+
+    it "resumes and returns a Session" do
+      allow(json_rpc).to receive(:request).with(method: "session.resume", params: anything).and_return({ "sessionId" => "s-resume" })
+      sess = client.resume_session("s-resume")
+      expect(sess).to be_a(Copilot::Session)
+      s = nil
+      client.instance_variable_get(:@sessions_mutex).synchronize { s = client.instance_variable_get(:@sessions)["s-resume"] }
+      expect(s).to be(sess)
     end
   end
 end

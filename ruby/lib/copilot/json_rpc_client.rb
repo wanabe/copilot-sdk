@@ -24,7 +24,9 @@ module Copilot
   class JsonRpcClient
     attr_reader :pending_count
 
-    def initialize(io, log_level: :info)
+    def initialize(*args, io: nil, log_level: :info)
+      # Accept either positional `io` (legacy) or keyword `io:` for compatibility with tests
+      io = args[0] if io.nil? && args.length > 0
       @io = io
       @running = false
       @read_thread = nil
@@ -72,7 +74,23 @@ module Copilot
     end
 
     # Send a request and wait for response (synchronous). Raises JsonRpcError if server returned error.
-    def request(method, params = {}, timeout: 30)
+    def request(*args, **kwargs)
+      # Support both legacy positional args (method, params, timeout)
+      # and keyword args (method:, params:, timeout:)
+      method = nil
+      params = nil
+      timeout = nil
+
+      if args.length > 0
+        method = args[0]
+        params = args[1] if args.length > 1
+        timeout = args[2] if args.length > 2
+      end
+
+      method = kwargs[:method] if kwargs.key?(:method)
+      params = kwargs.key?(:params) ? kwargs[:params] : (params || {})
+      timeout = kwargs.key?(:timeout) ? kwargs[:timeout] : (timeout || 30)
+
       raise "JsonRpcClient not started" unless started?
 
       id = SecureRandom.uuid
@@ -111,7 +129,17 @@ module Copilot
     end
 
     # Send a notification (no response expected)
-    def notify(method, params = {})
+    def notify(*args, **kwargs)
+      # Support both notify(method, params) and notify(method: ..., params: ...)
+      method = nil
+      params = nil
+      if args.length > 0
+        method = args[0]
+        params = args[1] if args.length > 1
+      end
+      method = kwargs[:method] if kwargs.key?(:method)
+      params = kwargs.key?(:params) ? kwargs[:params] : (params || {})
+
       message = { jsonrpc: "2.0", method: method, params: params || {} }
       send_message(message)
       nil
