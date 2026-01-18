@@ -4,6 +4,13 @@ Ruby SDK for programmatic control of GitHub Copilot CLI via JSON-RPC.
 
 **Note:** This SDK is in technical preview and may change in breaking ways.
 
+Developer note: The examples and API usage shown in this README describe the
+intended developer experience (the UX we are aiming for). The current
+implementation is a technical preview and may not yet match these examples or
+usage patterns exactly. If you find differences between the README and the
+library behavior, consult the implementation and the specs under `ruby/spec`
+for the source of truth. Feedback and contributions are welcome.
+
 ## Installation
 
 At the SDK stage you can expect a gem installation:
