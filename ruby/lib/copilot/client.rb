@@ -4,7 +4,7 @@ require "socket"
 require "timeout"
 require "json"
 require_relative "json_rpc_client"
-# require_relative "session" # TODO
+require_relative "session"
 
 module Copilot
   class Client
@@ -152,86 +152,86 @@ module Copilot
       @actual_port = nil unless @is_external_server
     end
 
-    #     def create_session(config = {})
-    #       start if !@json_rpc_client && @options[:auto_start]
-    #       raise "Client not connected" unless @json_rpc_client
-    #
-    #       cfg = config || {}
-    #
-    #       tool_defs = []
-    #       tools = cfg[:tools]
-    #       tools&.each do |tool|
-    #         definition = { "name" => tool.name, "description" => tool.description }
-    #         definition["parameters"] = tool.parameters if tool.respond_to?(:parameters) && tool.parameters
-    #         tool_defs << definition
-    #       end
-    #
-    #       payload = {}
-    #       payload["model"] = cfg[:model] if cfg[:model]
-    #       payload["sessionId"] = cfg[:session_id] if cfg[:session_id]
-    #       payload["tools"] = tool_defs unless tool_defs.empty?
-    #       payload["systemMessage"] = cfg[:system_message] if cfg[:system_message]
-    #       payload["availableTools"] = cfg[:available_tools] if cfg[:available_tools]
-    #       payload["excludedTools"] = cfg[:excluded_tools] if cfg[:excluded_tools]
-    #       payload["requestPermission"] = true if cfg[:on_permission_request]
-    #       payload["streaming"] = cfg[:streaming] unless cfg[:streaming].nil?
-    #       payload["provider"] = convert_provider_to_wire_format(cfg[:provider]) if cfg[:provider]
-    #       payload["mcpServers"] = cfg[:mcp_servers] if cfg[:mcp_servers]
-    #       if cfg[:custom_agents]
-    #         payload["customAgents"] = cfg[:custom_agents].map do |a|
-    #           convert_custom_agent_to_wire_format(a)
-    #         end
-    #       end
-    #
-    #       response = @json_rpc_client.request("session.create", payload)
-    #
-    #       session_id = response["sessionId"]
-    #       session = Session.new(session_id, @json_rpc_client)
-    #       session._register_tools(tools)
-    #       session._register_permission_handler(cfg[:on_permission_request]) if cfg[:on_permission_request]
-    #
-    #       @sessions_mutex.synchronize { @sessions[session_id] = session }
-    #
-    #       session
-    #     end
-    #
-    #     def resume_session(session_id, config = {})
-    #       start if !@json_rpc_client && @options[:auto_start]
-    #       raise "Client not connected" unless @json_rpc_client
-    #
-    #       cfg = config || {}
-    #
-    #       tool_defs = []
-    #       tools = cfg[:tools]
-    #       tools&.each do |tool|
-    #         definition = { "name" => tool.name, "description" => tool.description }
-    #         definition["parameters"] = tool.parameters if tool.respond_to?(:parameters) && tool.parameters
-    #         tool_defs << definition
-    #       end
-    #
-    #       payload = { "sessionId" => session_id }
-    #       payload["tools"] = tool_defs unless tool_defs.empty?
-    #       payload["provider"] = convert_provider_to_wire_format(cfg[:provider]) if cfg[:provider]
-    #       payload["streaming"] = cfg[:streaming] unless cfg[:streaming].nil?
-    #       payload["requestPermission"] = true if cfg[:on_permission_request]
-    #       payload["mcpServers"] = cfg[:mcp_servers] if cfg[:mcp_servers]
-    #       if cfg[:custom_agents]
-    #         payload["customAgents"] = cfg[:custom_agents].map do |a|
-    #           convert_custom_agent_to_wire_format(a)
-    #         end
-    #       end
-    #
-    #       response = @json_rpc_client.request("session.resume", payload)
-    #
-    #       resumed_session_id = response["sessionId"]
-    #       session = Session.new(resumed_session_id, @json_rpc_client)
-    #       session._register_tools(cfg[:tools])
-    #       session._register_permission_handler(cfg[:on_permission_request]) if cfg[:on_permission_request]
-    #
-    #       @sessions_mutex.synchronize { @sessions[resumed_session_id] = session }
-    #
-    #       session
-    #     end
+    def create_session(config = {})
+      start if !@json_rpc_client && @options[:auto_start]
+      raise "Client not connected" unless @json_rpc_client
+
+      cfg = config || {}
+
+      tool_defs = []
+      tools = cfg[:tools]
+      tools&.each do |tool|
+        definition = { "name" => tool.name, "description" => tool.description }
+        definition["parameters"] = tool.parameters if tool.respond_to?(:parameters) && tool.parameters
+        tool_defs << definition
+      end
+
+      payload = {}
+      payload["model"] = cfg[:model] if cfg[:model]
+      payload["sessionId"] = cfg[:session_id] if cfg[:session_id]
+      payload["tools"] = tool_defs unless tool_defs.empty?
+      payload["systemMessage"] = cfg[:system_message] if cfg[:system_message]
+      payload["availableTools"] = cfg[:available_tools] if cfg[:available_tools]
+      payload["excludedTools"] = cfg[:excluded_tools] if cfg[:excluded_tools]
+      payload["requestPermission"] = true if cfg[:on_permission_request]
+      payload["streaming"] = cfg[:streaming] unless cfg[:streaming].nil?
+      payload["provider"] = convert_provider_to_wire_format(cfg[:provider]) if cfg[:provider]
+      payload["mcpServers"] = cfg[:mcp_servers] if cfg[:mcp_servers]
+      if cfg[:custom_agents]
+        payload["customAgents"] = cfg[:custom_agents].map do |a|
+          convert_custom_agent_to_wire_format(a)
+        end
+      end
+
+      response = @json_rpc_client.request("session.create", payload)
+
+      session_id = response["sessionId"]
+      session = Session.new(session_id, @json_rpc_client)
+      session._register_tools(tools)
+      session._register_permission_handler(cfg[:on_permission_request]) if cfg[:on_permission_request]
+
+      @sessions_mutex.synchronize { @sessions[session_id] = session }
+
+      session
+    end
+
+    def resume_session(session_id, config = {})
+      start if !@json_rpc_client && @options[:auto_start]
+      raise "Client not connected" unless @json_rpc_client
+
+      cfg = config || {}
+
+      tool_defs = []
+      tools = cfg[:tools]
+      tools&.each do |tool|
+        definition = { "name" => tool.name, "description" => tool.description }
+        definition["parameters"] = tool.parameters if tool.respond_to?(:parameters) && tool.parameters
+        tool_defs << definition
+      end
+
+      payload = { "sessionId" => session_id }
+      payload["tools"] = tool_defs unless tool_defs.empty?
+      payload["provider"] = convert_provider_to_wire_format(cfg[:provider]) if cfg[:provider]
+      payload["streaming"] = cfg[:streaming] unless cfg[:streaming].nil?
+      payload["requestPermission"] = true if cfg[:on_permission_request]
+      payload["mcpServers"] = cfg[:mcp_servers] if cfg[:mcp_servers]
+      if cfg[:custom_agents]
+        payload["customAgents"] = cfg[:custom_agents].map do |a|
+          convert_custom_agent_to_wire_format(a)
+        end
+      end
+
+      response = @json_rpc_client.request("session.resume", payload)
+
+      resumed_session_id = response["sessionId"]
+      session = Session.new(resumed_session_id, @json_rpc_client)
+      session._register_tools(cfg[:tools])
+      session._register_permission_handler(cfg[:on_permission_request]) if cfg[:on_permission_request]
+
+      @sessions_mutex.synchronize { @sessions[resumed_session_id] = session }
+
+      session
+    end
 
     def ping(message = nil, timeout: 30)
       raise "Client not connected" unless @json_rpc_client
