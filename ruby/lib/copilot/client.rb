@@ -48,6 +48,21 @@ module Copilot
       @state = "disconnected"
       @sessions = {}
       @sessions_mutex = Mutex.new
+
+      # If a block is provided to `Client.new`, treat this as a lifecycle block:
+      # start the client, yield it to the block, and ensure stop is called afterwards.
+      if block_given?
+        begin
+          start
+          yield(self)
+        ensure
+          begin
+            stop
+          rescue StandardError
+            # swallow errors during teardown in block form
+          end
+        end
+      end
     end
 
     def parse_cli_url(url)
@@ -195,7 +210,21 @@ module Copilot
 
       @sessions_mutex.synchronize { @sessions[session_id] = session }
 
-      session
+      if block_given?
+        begin
+          yield(session)
+        ensure
+          # ensure session removed and cleaned up
+          @sessions_mutex.synchronize { @sessions.delete(session_id) }
+          begin
+            session.destroy
+          rescue StandardError
+            nil
+          end
+        end
+      else
+        session
+      end
     end
 
     def resume_session(session_id, config = {})
@@ -233,7 +262,20 @@ module Copilot
 
       @sessions_mutex.synchronize { @sessions[resumed_session_id] = session }
 
-      session
+      if block_given?
+        begin
+          yield(session)
+        ensure
+          @sessions_mutex.synchronize { @sessions.delete(resumed_session_id) }
+          begin
+            session.destroy
+          rescue StandardError
+            nil
+          end
+        end
+      else
+        session
+      end
     end
 
     def ping(message = nil, timeout: 30)

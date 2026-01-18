@@ -155,3 +155,68 @@ RSpec.describe Copilot::Client do
     end
   end
 end
+
+RSpec.describe Copilot::Client, "Block usage patterns" do
+  it "Client.new yields and ensures start/stop are called" do
+    started = false
+    stopped = false
+
+    allow_any_instance_of(Copilot::Client).to receive(:start) { started = true }
+    allow_any_instance_of(Copilot::Client).to receive(:stop) { stopped = true }
+
+    yielded = nil
+    Copilot::Client.new(auto_start: false) do |c|
+      yielded = c
+      expect(started).to be true
+      expect(yielded).to be_a(Copilot::Client)
+    end
+
+    expect(stopped).to be true
+  end
+
+  it "create_session yields session and destroys it after block" do
+    client = described_class.new(auto_start: false)
+    json_rpc = double("JsonRpcClient")
+    client.instance_variable_set(:@json_rpc_client, json_rpc)
+
+    allow(json_rpc).to receive(:request).with(method: "session.create", params: anything).and_return({ "sessionId" => "s-block" })
+    allow(json_rpc).to receive(:request).with(method: "session.destroy", params: { "sessionId" => "s-block" }).and_return({})
+
+    inside = nil
+    client.create_session({}) do |sess|
+      inside = sess
+      expect(sess.session_id).to eq("s-block")
+      # session should be registered while inside block
+      s = nil
+      client.instance_variable_get(:@sessions_mutex).synchronize { s = client.instance_variable_get(:@sessions)["s-block"] }
+      expect(s).to be(sess)
+    end
+
+    # after block, session removed and destroy called
+    s = nil
+    client.instance_variable_get(:@sessions_mutex).synchronize { s = client.instance_variable_get(:@sessions)["s-block"] }
+    expect(s).to be_nil
+    expect(json_rpc).to have_received(:request).with(method: "session.destroy", params: { "sessionId" => "s-block" })
+  end
+
+  it "resume_session yields session and destroys it after block" do
+    client = described_class.new(auto_start: false)
+    json_rpc = double("JsonRpcClient")
+    client.instance_variable_set(:@json_rpc_client, json_rpc)
+
+    allow(json_rpc).to receive(:request).with(method: "session.resume", params: anything).and_return({ "sessionId" => "s-resume-block" })
+    allow(json_rpc).to receive(:request).with(method: "session.destroy", params: { "sessionId" => "s-resume-block" }).and_return({})
+
+    client.resume_session("s-resume-block") do |sess|
+      expect(sess.session_id).to eq("s-resume-block")
+      s = nil
+      client.instance_variable_get(:@sessions_mutex).synchronize { s = client.instance_variable_get(:@sessions)["s-resume-block"] }
+      expect(s).to be(sess)
+    end
+
+    s = nil
+    client.instance_variable_get(:@sessions_mutex).synchronize { s = client.instance_variable_get(:@sessions)["s-resume-block"] }
+    expect(s).to be_nil
+    expect(json_rpc).to have_received(:request).with(method: "session.destroy", params: { "sessionId" => "s-resume-block" })
+  end
+end
